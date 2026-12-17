@@ -106,7 +106,7 @@ def panel(y0, h, series, ylab, ymax=None, log=False, mark=None, thr=None, name="
     for gv in ([0, 10, 100, 1000, 10000] if log else np.linspace(0, ymax, 5)):
         if gv > ymax: continue
         yy = Y_(gv); o.append(f'<line x1="{PAD_L}" x2="{W-PAD_R}" y1="{yy:.1f}" y2="{yy:.1f}" class="gr"/>'
-                              f'<text x="{PAD_L-6}" y="{yy+4:.1f}" class="ax" text-anchor="end">{int(gv)}</text>')
+                              f'<text x="{PAD_L-6}" y="{yy+4:.1f}" class="ax" text-anchor="end">{(f"{gv:.2f}" if ymax < 20 else str(int(gv)))}</text>')
     for d in range(7):                                    # day grid + labels
         xx = X_(d * 288); o.append(f'<line x1="{xx:.1f}" x2="{xx:.1f}" y1="{y0}" y2="{y0+h}" class="gr"/>')
         if y0 > 100: o.append(f'<text x="{xx+(W-PAD_L-PAD_R)/14:.1f}" y="{y0+h+16}" class="ax" text-anchor="middle">{(START+pd.Timedelta(days=d)):%a %d %b}</text>')
@@ -117,7 +117,7 @@ def panel(y0, h, series, ylab, ymax=None, log=False, mark=None, thr=None, name="
     pts = " ".join(f"{X_(k):.1f},{Y_(v):.1f}" for k, v in enumerate(ys))
     o.append(f'<polyline points="{pts}" class="ln"/>')
     if thr is not None:
-        yy = Y_(thr); o.append(f'<line x1="{PAD_L}" x2="{W-PAD_R}" y1="{yy:.1f}" y2="{yy:.1f}" class="thr"/><text x="{W-PAD_R-4}" y="{yy-5:.1f}" class="ax" text-anchor="end">classic rule: PLE &lt; {int(thr)}</text>')
+        yy = Y_(thr); o.append(f'<line x1="{PAD_L}" x2="{W-PAD_R}" y1="{yy:.1f}" y2="{yy:.1f}" class="thr"/><text x="{PAD_L+6}" y="{yy-5:.1f}" class="ax" text-anchor="start">classic rule: PLE &lt; {int(thr)}</text>')
     if mark is not None:
         for k in np.where(mark)[0]:
             tip = f"{df.t[k]:%a %H:%M}  PLE {df.ple[k]:.0f}  pool {df.pool[k]:.0f} MB  read {df.mb_read[k]:.0f} MB  grant {df.grants[k]:.0f} MB  score {df.score[k]:.2f}"

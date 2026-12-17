@@ -12,6 +12,11 @@ We still use it on servers with 64 GB to several TB. This can be better:
 - PLE alone can lie. After `DBCC DROPCLEANBUFFERS` or a max-server-memory cut the cache is gone while PLE still looks fine.
 - A DBA needs the **cause**: which query, which plan, and why it read so much.
 
+## Live graph
+
+[![PLE anomaly detection over one week (simulated)](docs/ple_anomaly.png)](https://ronaldgithub.github.io/PLE/ple_anomaly.html)
+
+**[Open the interactive version](https://ronaldgithub.github.io/PLE/ple_anomaly.html)** (hover the red dots for time, PLE, pool size, MB read and the test behind each one). Simulated data.
 ## What is in here
 
 | File | Purpose |
@@ -56,7 +61,7 @@ python ple_anomaly_sim.py                                # writes ple_anomaly.ht
 | `DBCC DROPCLEANBUFFERS` | often does not fall | CACHE FLUSHED (no query) |
 | Lowering max server memory | falls briefly | POOL SHRANK (no query) |
 
-In the simulated week, Isolation Forest caught 8 of 9 real problems with 1 false alarm. The classic "PLE < 450" rule caught 5 of 9.
+In the simulated week, Isolation Forest caught 8 of 9 real problems with 1 false alarm. The classic "PLE < 450" rule caught 6 of 9.
 It missed the flush and the memory cut, because PLE looked healthy there. This is simulated data; it shows the method, not your server.
 
 ## Safety notes
