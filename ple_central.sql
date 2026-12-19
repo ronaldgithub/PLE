@@ -187,7 +187,7 @@ cand AS
            su.source, su.session_id, su.login_name, su.host_name, su.program_name, su.query_hash,
            su.delta_mb, su.reason, su.statement_txt, su.plan_xml, su.command,
            ROW_NUMBER() OVER (PARTITION BY d.server_name, d.sample_time
-                              ORDER BY sc.score DESC, CASE su.source WHEN 'running' THEN 0 ELSE 1 END) AS rn
+                              ORDER BY sc.score DESC, CASE su.source WHEN 'running' THEN 0 ELSE 1 END, su.elapsed_sec DESC) AS rn
     FROM   drops AS d
     LEFT   JOIN dbo.PleSuspect AS su ON su.server_name = d.server_name AND su.sample_time = d.sample_time AND su.source <> 'grant-wait'
     CROSS  APPLY (SELECT CASE
@@ -195,6 +195,7 @@ cand AS
                    WHEN su.source = 'operation'    THEN CASE WHEN su.command LIKE 'BACKUP%' THEN 0.1 ELSE 0.6 END * (d.pages_read * 8 / 1024)
                    WHEN su.source = 'mem-grant'    THEN su.granted_mb
                    WHEN su.source = 'cache-churn'  THEN su.delta_logical * 8 / 1024 * 0.5
+                   WHEN su.source = 'parallel'    THEN 0.3 * (d.pages_read * 8 / 1024)   -- only if nothing read measurably more
                    ELSE su.delta_mb END AS score) AS sc ),
 drop_incidents AS
 (   SELECT c.*, a.sessions_reading, a.combined_mb FROM cand AS c
@@ -212,7 +213,7 @@ heavy AS
                   ORDER  BY r.sample_time DESC) AS who
     WHERE  su.source = 'completed'
       AND  su.delta_mb >= 0.10 * ps.buffer_pool_mb
-      AND  NOT EXISTS (SELECT 1 FROM drop_incidents AS di WHERE di.server_name = su.server_name AND di.query_hash = su.query_hash) ),
+      AND  NOT EXISTS (SELECT 1 FROM drop_incidents AS di WHERE di.server_name = su.server_name AND di.query_hash = su.query_hash AND di.source <> 'parallel') ),
 shrink AS
 (   SELECT server_name, sample_time, prev_target, target_server_mb FROM s
     WHERE  prev_target IS NOT NULL AND target_server_mb <= prev_target * 0.9 AND prev_target - target_server_mb >= 128 ),
@@ -263,10 +264,12 @@ FROM
            CASE WHEN source IS NULL THEN 'no query found'
                 ELSE CONCAT(COALESCE(login_name, 'unknown login'), ' from ', COALESCE(host_name, '?'),
                   ' (', COALESCE(program_name, '?'), ', session ', COALESCE(CAST(session_id AS varchar(10)), '?'), ')') END AS probable_culprit,
-           CAST(delta_mb * 100.0 / NULLIF(pages_read * 8 / 1024, 0) AS decimal(5,0)) AS pct_of_all_reads,
-           CAST(delta_mb * 100.0 / NULLIF(buffer_pool_mb, 0) AS decimal(7,1)) AS pct_of_buffer_pool,
+           CAST(CASE WHEN source <> 'parallel' THEN delta_mb END * 100.0 / NULLIF(pages_read * 8 / 1024, 0) AS decimal(5,0)) AS pct_of_all_reads,
+           CAST(CASE WHEN source <> 'parallel' THEN delta_mb END * 100.0 / NULLIF(buffer_pool_mb, 0) AS decimal(7,1)) AS pct_of_buffer_pool,
            COALESCE(reason, 'No query read much in this interval (memory was taken away, not read)') AS why_it_read_so_much,
-           CASE WHEN sessions_reading >= 3
+           CASE WHEN source = 'parallel'
+                THEN 'Likely, not proven: this parallel query was running when PLE fell. SQL Server reports its reads only when it ends.'
+                WHEN sessions_reading >= 3
                 THEN CONCAT(sessions_reading, ' sessions read ', combined_mb, ' MB together; the top one is only ',
                             CAST(delta_mb * 100.0 / NULLIF(combined_mb, 0) AS int), '% of it: fix the pattern, not one query')
                 END AS concurrency_note,
