@@ -71,7 +71,8 @@ function status(s) {
   return { word: "OK", icon: "\u25CF", c: "var(--good)", rank: 3, help: "Nothing to do." };
 }
 
-$("stamp").textContent = "Made " + D.generated.replace("T", " ") + ", last " + D.hours + " hours. This page does not refresh itself.";
+$("stamp").textContent = "Made " + D.generated.replace("T", " ") + ", last " + D.hours + " hours. Press F5 for the latest version.";
+if (Date.now() - ms(D.generated) > 15 * 60000) { $("stamp").textContent += " WARNING: this page is more than 15 minutes old, so the status below may be wrong. Press F5; if it stays old, check the job 'PLE - report'."; $("stamp").style.cssText = "color:var(--crit);font-weight:600"; }
 const states = D.servers.map(s => ({ s, st: status(s) }));
 const bad = states.filter(x => x.st.rank < 3);
 $("verdict").textContent = bad.length ? "Look at: " + bad.map(x => x.s.name + " (" + x.st.word + ")").join(", ") + "." : "All " + states.length + " servers were fine when this page was made.";

@@ -51,6 +51,8 @@ python ple_anomaly_sim.py                                # writes ple_anomaly.ht
 
 ![How sql1 collects PLE data from five servers](docs/ple_architecture.svg)
 
+**[Example overview report](https://ronaldgithub.github.io/PLE/ple_report_example.html)**: a real report from the test lab, with domain, account and server names replaced.
+
 One `DBA` database and one Agent job (on sql1) watch sql1 to sql5. Nothing is installed on the other servers; needs SQL Server 2022 or later.
 
 | File | Purpose |
@@ -65,6 +67,8 @@ sqlcmd -S sql1 -E -C -b -I -i ple_central.sql
 New-Item -ItemType Directory -Force 'C:\Program Files\PLE'; Copy-Item ple_collector.ps1, ple_collect.sql 'C:\Program Files\PLE'
 # on every monitored server, for the Agent service account:  GRANT VIEW SERVER STATE TO [DOMAIN\account];
 sqlcmd -S sql1 -E -C -b -I -i ple_job.sql
+# optional: overview page every 5 minutes, see the header of ple_report_job.sql
+sqlcmd -S sql1 -E -C -b -I -i ple_report_job.sql
 ```
 
 ```sql
