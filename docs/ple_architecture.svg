@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 640" width="1100" height="640" font-family="Segoe UI, system-ui, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#52514e"/></marker></defs>
+<rect width="1100" height="640" fill="#ffffff"/>
+<text x="30" y="36" font-size="20" font-weight="600" fill="#0b0b0b" text-anchor="start">PLE monitoring: who reads what, and where it is stored</text>
+<text x="30" y="58" font-size="13" font-weight="400" fill="#52514e" text-anchor="start">sql1 collects from all five SQL Servers. Nothing is installed on sql2 to sql5.</text>
+<rect x="30" y="80" width="470" height="520" rx="8" fill="#f4f8fd" stroke="#2a78d6" stroke-width="1.5"/>
+<text x="50" y="108" font-size="16" font-weight="600" fill="#0b0b0b" text-anchor="start">sql1  (collects and stores; also monitored)</text>
+<text x="50" y="128" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">SQL Server 2022, 64 GB RAM, max server memory 50 GB</text>
+<rect x="60" y="150" width="410" height="66" rx="8" fill="#fcfcfb" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="80" y="176" font-size="14" font-weight="600" fill="#0b0b0b" text-anchor="start">1. Agent job: PLE - central collector</text>
+<text x="80" y="198" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">checked every minute, restarts the collector if it stopped</text>
+<rect x="60" y="250" width="410" height="66" rx="8" fill="#fcfcfb" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="80" y="276" font-size="14" font-weight="600" fill="#0b0b0b" text-anchor="start">2. ple_collector.ps1 + ple_collect.sql</text>
+<text x="80" y="298" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">reads every server, every 5 seconds</text>
+<rect x="60" y="350" width="410" height="86" rx="8" fill="#fcfcfb" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="80" y="376" font-size="14" font-weight="600" fill="#0b0b0b" text-anchor="start">3. Database DBA</text>
+<text x="80" y="398" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">PLE samples, heavy queries, alerts, server state</text>
+<text x="80" y="418" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">vw_PleIncidents: who, why, what to do first</text>
+<rect x="60" y="480" width="410" height="86" rx="8" fill="#fcfcfb" stroke="#898781" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="80" y="506" font-size="14" font-weight="600" fill="#0b0b0b" text-anchor="start">4. ple_report.ps1  &#8594;  ple_report.html</text>
+<text x="80" y="528" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">overview page for junior DBAs</text>
+<text x="80" y="548" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">run by hand for now (not scheduled)</text>
+<path d="M265 216V248" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#a)"/>
+<path d="M265 316V348" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#a)"/>
+<path d="M265 436V478" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#a)"/>
+<rect x="640" y="80" width="430" height="240" rx="8" fill="#fafaf8" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="660" y="106" font-size="14" font-weight="600" fill="#0b0b0b" text-anchor="start">Availability group agsql</text>
+<text x="660" y="124" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">synchronous, manual failover</text>
+<rect x="680" y="140" width="350" height="66" rx="8" fill="#fcfcfb" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="700" y="166" font-size="14" font-weight="600" fill="#0b0b0b" text-anchor="start">sql2  (primary)</text>
+<text x="700" y="188" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">SQL Server 2022, 16 GB RAM, max memory 12 GB</text>
+<rect x="680" y="232" width="350" height="66" rx="8" fill="#fcfcfb" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="700" y="258" font-size="14" font-weight="600" fill="#0b0b0b" text-anchor="start">sql3  (secondary)</text>
+<text x="700" y="280" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">SQL Server 2022, 16 GB RAM, max memory 12 GB</text>
+<path d="M855 208V230" fill="none" stroke="#898781" stroke-width="2" marker-end="url(#a)"/>
+<rect x="640" y="360" width="430" height="240" rx="8" fill="#fafaf8" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="660" y="386" font-size="14" font-weight="600" fill="#0b0b0b" text-anchor="start">Availability group agsql2</text>
+<text x="660" y="404" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">synchronous, manual failover</text>
+<rect x="680" y="420" width="350" height="66" rx="8" fill="#fcfcfb" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="700" y="446" font-size="14" font-weight="600" fill="#0b0b0b" text-anchor="start">sql4  (primary)</text>
+<text x="700" y="468" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">SQL Server 2025, 64 GB RAM, max memory 54 GB</text>
+<rect x="680" y="512" width="350" height="66" rx="8" fill="#fcfcfb" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="700" y="538" font-size="14" font-weight="600" fill="#0b0b0b" text-anchor="start">sql5  (secondary)</text>
+<text x="700" y="560" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">SQL Server 2025, 16 GB RAM, max memory 11 GB</text>
+<path d="M855 488V510" fill="none" stroke="#898781" stroke-width="2" marker-end="url(#a)"/>
+<path d="M470 283C560 283 570 173 678 173" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#a)"/>
+<path d="M470 283C560 283 570 265 678 265" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#a)"/>
+<path d="M470 283C560 283 570 453 678 453" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#a)"/>
+<path d="M470 283C560 283 570 545 678 545" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#a)"/>
+<text x="505" y="70" font-size="12" font-weight="400" fill="#0b0b0b" text-anchor="start"></text>
+<rect x="515" y="590" width="0" height="0" rx="8" fill="none" stroke="none" stroke-width="1.5"/>
+<path d="M640 618H700" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#a)"/>
+<text x="712" y="622" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">reads, every 5 seconds (read-only)</text>
+<path d="M960 618H1000" fill="none" stroke="#898781" stroke-width="2" marker-end="url(#a)"/>
+<text x="1012" y="622" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">AG data copy</text>
+<text x="30" y="625" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">Alerts are stored in DBA and written to the SQL Server error log on sql1.</text>
+</svg>

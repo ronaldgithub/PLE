@@ -102,9 +102,9 @@ BEGIN
     WHERE   c.name = 'max server memory (MB)';
 
     CREATE TABLE #prev_req (session_id int, request_id int, start_time datetime,
-                            reads bigint, lreads bigint, PRIMARY KEY (session_id, request_id, start_time));
+                            reads bigint, lreads bigint);
     CREATE TABLE #cur_req  (session_id int, request_id int, start_time datetime,
-                            reads bigint, lreads bigint, PRIMARY KEY (session_id, request_id, start_time));
+                            reads bigint, lreads bigint);
     CREATE TABLE #prev_qs  (plan_handle varbinary(64), stmt_start int, phys bigint,
                             PRIMARY KEY (plan_handle, stmt_start));
     CREATE TABLE #cur_qs   (plan_handle varbinary(64), stmt_start int, stmt_end int,
@@ -139,9 +139,10 @@ BEGIN
         /* 2a. currently running requests: physical reads delta */
         TRUNCATE TABLE #cur_req;
         INSERT #cur_req
-        SELECT session_id, request_id, start_time, reads, logical_reads
+        SELECT session_id, request_id, start_time, MAX(reads), MAX(logical_reads)
         FROM   sys.dm_exec_requests
-        WHERE  session_id > 50 AND session_id <> @@SPID AND (reads > 0 OR logical_reads > 0);
+        WHERE  session_id > 50 AND session_id <> @@SPID AND status <> 'background' AND (reads > 0 OR logical_reads > 0)
+        GROUP  BY session_id, request_id, start_time;
 
         IF @first = 0
         INSERT dbo.PleSuspect (sample_time, source, session_id, login_name, host_name, program_name,
