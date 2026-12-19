@@ -158,8 +158,28 @@ FROM   #sample;
             OR r.command LIKE 'ALTER TABLE%')
         ORDER  BY r.total_elapsed_time DESC;
 
-        TRUNCATE TABLE #prev_req;
-        INSERT #prev_req SELECT * FROM #cur_req;
+        /* 2a-6. PARALLEL QUERIES: their reads are only credited when the statement ends, often after PLE has
+                 already fallen. Log them while they run, so a drop still has a likely culprit. */
+        IF @first = 0
+        INSERT #out (source, session_id, login_name, host_name, program_name,
+                               database_name, delta_pages, wait_type, query_hash, statement_txt, plan_xml, command, elapsed_sec)
+        SELECT TOP (@top) 'parallel', r.session_id, s.login_name, s.host_name, s.program_name,
+               DB_NAME(r.database_id), 0, r.wait_type, r.query_hash,
+               SUBSTRING(t.text, r.statement_start_offset / 2 + 1,
+                         ((CASE WHEN r.statement_end_offset = -1 THEN DATALENGTH(t.text)
+                                ELSE r.statement_end_offset END) - r.statement_start_offset) / 2 + 1),
+               px.query_plan, r.command, r.total_elapsed_time / 1000
+        FROM   sys.dm_exec_requests AS r
+        JOIN   sys.dm_exec_sessions AS s ON s.session_id = r.session_id
+        OUTER  APPLY sys.dm_exec_sql_text(r.sql_handle) AS t
+        OUTER  APPLY sys.dm_exec_query_statistics_xml(r.session_id) AS px
+        WHERE  s.is_user_process = 1 AND r.session_id <> @@SPID AND r.dop > 1 AND r.total_elapsed_time >= 1000
+          AND  ISNULL(t.text, N'') NOT LIKE N'%/*PleCollector*/%'
+          AND  NOT EXISTS (SELECT 1 FROM #out AS x
+                           WHERE x.session_id = r.session_id AND (x.delta_pages >= 1280 OR x.source <> 'running'))
+        ORDER  BY r.total_elapsed_time DESC;
+
+        TRUNCATE TABLE #prev_req;        INSERT #prev_req SELECT * FROM #cur_req;
 
         /* 2b. finished statements: physical reads delta from the plan cache */
         TRUNCATE TABLE #cur_qs;
