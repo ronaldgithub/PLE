@@ -16,10 +16,10 @@
 <text x="80" y="376" font-size="14" font-weight="600" fill="#0b0b0b" text-anchor="start">3. Database DBA</text>
 <text x="80" y="398" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">PLE samples, heavy queries, alerts, server state</text>
 <text x="80" y="418" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">vw_PleIncidents: who, why, what to do first</text>
-<rect x="60" y="480" width="410" height="86" rx="8" fill="#fcfcfb" stroke="#898781" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="60" y="480" width="410" height="86" rx="8" fill="#fcfcfb" stroke="#898781" stroke-width="1.5" />
 <text x="80" y="506" font-size="14" font-weight="600" fill="#0b0b0b" text-anchor="start">4. ple_report.ps1  &#8594;  ple_report.html</text>
 <text x="80" y="528" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">overview page for junior DBAs</text>
-<text x="80" y="548" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">run by hand for now (not scheduled)</text>
+<text x="80" y="548" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">Agent job, every 5 minutes</text>
 <path d="M265 216V248" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#a)"/>
 <path d="M265 316V348" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#a)"/>
 <path d="M265 436V478" fill="none" stroke="#2a78d6" stroke-width="2" marker-end="url(#a)"/>

@@ -65,6 +65,8 @@ sqlcmd -S sql1 -E -C -b -I -i ple_central.sql
 New-Item -ItemType Directory -Force 'C:\Program Files\PLE'; Copy-Item ple_collector.ps1, ple_collect.sql 'C:\Program Files\PLE'
 # on every monitored server, for the Agent service account:  GRANT VIEW SERVER STATE TO [DOMAIN\account];
 sqlcmd -S sql1 -E -C -b -I -i ple_job.sql
+# optional: overview page every 5 minutes, see the header of ple_report_job.sql
+sqlcmd -S sql1 -E -C -b -I -i ple_report_job.sql
 ```
 
 ```sql

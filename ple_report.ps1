@@ -78,5 +78,6 @@ $json = (ConvertTo-Json $data -Depth 5 -Compress).Replace('<', '\u003c')
 $template = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'ple_report_template.html')
 $dir = Split-Path -Parent $OutFile
 if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
-[IO.File]::WriteAllText($OutFile, $template.Replace('/*DATA*/null', $json), (New-Object Text.UTF8Encoding($false)))
+[IO.File]::WriteAllText("$OutFile.tmp", $template.Replace('/*DATA*/null', $json), (New-Object Text.UTF8Encoding($false)))
+Move-Item -LiteralPath "$OutFile.tmp" -Destination $OutFile -Force
 "written $OutFile ($($servers.Count) servers, $($incidents.Count) incidents)"
