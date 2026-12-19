@@ -47,6 +47,34 @@ sqlcmd -S localhost -E -C -d DBA -Q "SELECT * FROM dbo.vw_PleIncidents ORDER BY 
 python ple_anomaly_sim.py                                # writes ple_anomaly.html
 ```
 
+## Several servers, one database
+
+![How sql1 collects PLE data from five servers](docs/ple_architecture.svg)
+
+One `DBA` database and one Agent job (on sql1) watch sql1 to sql5. Nothing is installed on the other servers; needs SQL Server 2022 or later.
+
+| File | Purpose |
+|---|---|
+| `ple_central.sql` | Tables, alert procedure and `vw_PleIncidents`, all with a `server_name` column |
+| `ple_collector.ps1` + `ple_collect.sql` | Reads every server each 5 seconds and writes to the central database |
+| `ple_job.sql` | Agent job that keeps the collector running |
+
+```powershell
+sqlcmd -S sql1 -E -C -b -I -i ple_central.sql
+# in an elevated prompt
+New-Item -ItemType Directory -Force 'C:\Program Files\PLE'; Copy-Item ple_collector.ps1, ple_collect.sql 'C:\Program Files\PLE'
+# on every monitored server, for the Agent service account:  GRANT VIEW SERVER STATE TO [DOMAIN\account];
+sqlcmd -S sql1 -E -C -b -I -i ple_job.sql
+```
+
+```sql
+SELECT * FROM DBA.dbo.vw_PleIncidents ORDER BY when_it_happened DESC;
+SELECT server_name, last_ok, last_error FROM DBA.dbo.PleServerState;   -- is every server still being read?
+```
+
+Alerts go to `dbo.PleAlert`; writing them to the error log as well needs `GRANT ALTER TRACE` for the service account on the central server.
+The queries and view are copies of those in `ple_culprit.sql`: change both.
+
 ## What the tests showed
 
 | Situation | PLE | What the capture says |

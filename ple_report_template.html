@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLE overview</title>
+<style>
+:root{color-scheme:light;--page:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series:#2a78d6;--good:#0ca30c;--warn:#fab219;--serious:#ec835a;--crit:#d03b3b}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0d0d0d;--card:#1a1a19;--ink:#fff;--ink2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;--axis:#383835;--border:rgba(255,255,255,.10);--series:#3987e5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:20px}
+h1{font-size:22px;margin:0}h2{font-size:16px;margin:28px 0 8px}
+.sub{color:var(--ink2)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px 14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:14px}
+.tile{border-top:4px solid var(--c)}
+.state{font-weight:600}.state b{color:var(--c);margin-right:5px}
+.big{font-size:30px;font-weight:600;margin:2px 0}
+.chart{position:relative;margin-bottom:8px}
+.chart h3{font-size:14px;margin:0 0 2px}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--axis);border-radius:6px;padding:4px 8px;font-size:12px;white-space:nowrap;display:none;z-index:2}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+select{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--axis);border-radius:6px;padding:3px 6px}
+details.inc{margin-bottom:6px}
+details.inc summary{cursor:pointer;display:grid;grid-template-columns:135px 55px 230px 1fr;gap:10px}
+details.inc dl{margin:8px 0 0;display:grid;grid-template-columns:150px 1fr;gap:4px 10px}
+dt{color:var(--ink2)}dd{margin:0}
+pre{white-space:pre-wrap;word-break:break-word;margin:0;font-size:12px}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid var(--grid);padding:3px 12px;text-align:right}
+@media (max-width:760px){details.inc summary,details.inc dl{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>PLE overview</h1>
+<div class="sub" id="stamp"></div>
+<p class="sub">PLE (Page Life Expectancy) is how many seconds a page stays in SQL Server's memory. It climbs while all is calm. A sharp fall means something pushed data out of memory, often one big query. The <b>floor</b> is the level below which this server should worry; it depends on its memory.</p>
+<div class="card" id="verdict"></div>
+<div class="tiles" id="tiles"></div>
+<h2 id="chartHead"></h2>
+<div class="sub">Dashed line: floor. Red dot: PLE dropped. Each server has its own vertical scale; all share the same time axis. A gap means no data.</div>
+<div id="charts"></div>
+<details><summary>Table view: lowest PLE per hour (seconds)</summary><div class="card" id="table"></div></details>
+<h2>What happened</h2>
+<div class="sub">Newest first. Click a line to see who did it, why, and what to do.</div>
+<div class="filters"><label>Server <select id="fServer"></select></label><label>Type <select id="fType"></select></label><span class="sub" id="count"></span></div>
+<div id="incidents"></div>
+</main>
+<script>
+"use strict";
+const D = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const svg = (tag, attrs, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const num = v => v == null ? "?" : Number(v).toLocaleString("en-US");
+const ms = t => new Date(t).getTime();
+const clock = t => t.slice(11, 19);
+const day = t => t.slice(5, 10) + " " + t.slice(11, 16);
+
+/* status of a server: the order matters, "no data" and "stuck" make the number meaningless */
+function status(s) {
+  if (s.last_error || s.age_sec == null || s.age_sec > 60)
+    return { word: "NO DATA", icon: "\u2716", c: "var(--crit)", rank: 0, help: "The collector cannot read this server. Check that SQL Server is running and that the job 'PLE - central collector' runs." + (s.last_error ? " Error: " + s.last_error : "") };
+  if (s.recent_samples >= 10 && s.distinct_ple === 1)
+    return { word: "STUCK", icon: "\u25A0", c: "var(--serious)", rank: 1, help: "PLE has not changed for a minute. The counter is not updating, so this server cannot raise a PLE alert. Tell a senior DBA." };
+  if (s.floor_sec != null && s.ple < s.floor_sec)
+    return { word: "LOW", icon: "\u25B2", c: "var(--warn)", rank: 2, help: "PLE is below the floor. Look under 'What happened' for this server. Just after a restart or a big query it climbs back by itself." };
+  return { word: "OK", icon: "\u25CF", c: "var(--good)", rank: 3, help: "Nothing to do." };
+}
+
+$("stamp").textContent = "Made " + D.generated.replace("T", " ") + ", last " + D.hours + " hours. This page does not refresh itself.";
+const states = D.servers.map(s => ({ s, st: status(s) }));
+const bad = states.filter(x => x.st.rank < 3);
+$("verdict").textContent = bad.length ? "Look at: " + bad.map(x => x.s.name + " (" + x.st.word + ")").join(", ") + "." : "All " + states.length + " servers were fine when this page was made.";
+for (const { s, st } of states) {
+  const t = el("div", "card tile"); t.style.setProperty("--c", st.c);
+  const head = el("div", "state"); head.append(el("b", "", st.icon), document.createTextNode(s.name + " \u2013 " + st.word));
+  t.append(head, el("div", "big", num(s.ple) + " s"), el("div", "sub", "floor " + num(s.floor_sec) + " s, " + num(s.pool_mb) + " MB cached"), el("div", "", st.help));
+  $("tiles").append(t);
+}
+
+/* small multiples */
+const all = D.points.map(p => ms(p.t));
+const t0 = Math.min(...all), t1 = Math.max(Math.max(...all), t0 + 60000);
+const span = (t1 - t0) / 3600000;
+$("chartHead").textContent = "PLE over time (" + (span < 2 ? Math.round(span * 60) + " minutes" : span.toFixed(1) + " hours") + " of data)";
+const W = 1120, H = 130, L = 52, R = 12, T = 8, B = 20;
+const X = t => L + (t - t0) / (t1 - t0) * (W - L - R);
+for (const s of D.servers) {
+  const pts = D.points.filter(p => p.s === s.name && p.v != null);
+  if (!pts.length) continue;
+  const box = el("div", "card chart"); box.append(el("h3", "", s.name));
+  const top = Math.max(...pts.map(p => p.v), s.floor_sec || 0) * 1.08 || 1;
+  const Y = v => T + (1 - v / top) * (H - T - B);
+  const g = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "PLE of " + s.name });
+  for (const f of [0, .5, 1]) { const v = Math.round(top / 1.08 * f); g.append(svg("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: f ? "var(--grid)" : "var(--axis)" }), svg("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end" }, num(v))); }
+  for (let i = 0; i <= 6; i++) { const t = new Date(t0 + (t1 - t0) * i / 6); g.append(svg("text", { x: X(t.getTime()), y: H - 4, "text-anchor": i === 0 ? "start" : i === 6 ? "end" : "middle" }, t.toTimeString().slice(0, 5))); }
+  if (s.floor_sec) g.append(svg("line", { x1: L, x2: W - R, y1: Y(s.floor_sec), y2: Y(s.floor_sec), stroke: "var(--muted)", "stroke-dasharray": "5 4" }), svg("text", { x: W - R, y: Y(s.floor_sec) - 4, "text-anchor": "end" }, "floor"));
+  let d = "", prev = null;
+  for (const p of pts) { const t = ms(p.t); d += (prev != null && t - prev <= p.bucket * 3000 ? "L" : "M") + X(t).toFixed(1) + " " + Y(p.v).toFixed(1); prev = t; }
+  g.append(svg("path", { d, fill: "none", stroke: "var(--series)", "stroke-width": 2, "stroke-linejoin": "round" }));
+  for (const i of D.incidents.filter(i => i.s === s.name && i.type === "PLE DROP")) {
+    let near = pts[0]; for (const p of pts) if (Math.abs(ms(p.t) - ms(i.t)) < Math.abs(ms(near.t) - ms(i.t))) near = p;
+    g.append(svg("circle", { cx: X(ms(i.t)), cy: Y(near.v), r: 4.5, fill: "var(--crit)", stroke: "var(--card)", "stroke-width": 2 }));
+  }
+  const cross = svg("line", { y1: T, y2: H - B, stroke: "var(--axis)", visibility: "hidden" }); g.append(cross);
+  const tip = el("div", "tip");
+  g.addEventListener("pointermove", e => {
+    const r = g.getBoundingClientRect(), t = t0 + ((e.clientX - r.left) / r.width * W - L) / (W - L - R) * (t1 - t0);
+    let near = pts[0]; for (const p of pts) if (Math.abs(ms(p.t) - t) < Math.abs(ms(near.t) - t)) near = p;
+    const px = X(ms(near.t)); cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("visibility", "visible");
+    tip.textContent = clock(near.t) + "  PLE " + num(near.v) + " s"; tip.style.display = "block";
+    tip.style.left = Math.min(px / W * r.width + 20, r.width - 140) + "px"; tip.style.top = "28px";
+  });
+  g.addEventListener("pointerleave", () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); });
+  box.append(g, tip); $("charts").append(box);
+}
+
+/* table view */
+{
+  const hours = [...new Set(D.points.map(p => p.t.slice(0, 13)))].sort();
+  const tb = el("table"), h = el("tr"); h.append(el("th", "", "hour"), ...D.servers.map(s => el("th", "", s.name))); tb.append(h);
+  for (const hr of hours) {
+    const tr = el("tr"); tr.append(el("td", "", hr.replace("T", " ") + ":00"));
+    for (const s of D.servers) { const v = D.points.filter(p => p.s === s.name && p.t.startsWith(hr) && p.v != null).map(p => p.v); tr.append(el("td", "", v.length ? num(Math.min(...v)) : "-")); }
+    tb.append(tr);
+  }
+  $("table").append(tb);
+}
+
+/* incidents */
+const fill = (sel, values) => { for (const v of ["all", ...values]) { const o = el("option", "", v); o.value = v; sel.append(o); } };
+fill($("fServer"), D.servers.map(s => s.name));
+fill($("fType"), [...new Set(D.incidents.map(i => i.type))].sort());
+function list() {
+  const rows = D.incidents.filter(i => ($("fServer").value === "all" || i.s === $("fServer").value) && ($("fType").value === "all" || i.type === $("fType").value));
+  $("count").textContent = rows.length + " incident(s)";
+  $("incidents").replaceChildren(...rows.map(i => {
+    const d = el("details", "card inc"), s = el("summary");
+    s.append(el("span", "", day(i.t)), el("b", "", i.s), el("span", "", i.type), el("span", "", i.what));
+    const dl = el("dl");
+    const add = (k, v, pre) => { if (v == null || v === "") return; const dd = el("dd"); dd.append(pre ? el("pre", "", v) : document.createTextNode(v)); dl.append(el("dt", "", k), dd); };
+    add("What to do first", i.todo); add("Who", i.who); add("Why", i.why); add("Read from disk", i.mb == null ? null : num(i.mb) + " MB"); add("Note", i.note); add("Query", i.query, true);
+    d.append(s, dl); return d;
+  }));
+  if (!rows.length) $("incidents").append(el("div", "card", "Nothing happened in this period for this selection."));
+}
+$("fServer").onchange = $("fType").onchange = list; list();
+</script>
+</body>
+</html>
